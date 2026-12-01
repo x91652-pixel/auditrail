@@ -75,15 +75,16 @@ Stated so that "has a test" is not read as "is verified everywhere":
   no test that rotates a key and verifies across the overlap.
 - **Timestamping services as a witness.** The anchors row lists one as an example of an independent copy; no
   timestamping witness is implemented (RFC 3161 is on the roadmap). Only file and git witnesses exist and are tested.
-- **The release workflow** (`release.yml`) has run successfully on GitHub for v0.3.0, v0.3.1, v0.3.2 and v0.3.3. The four
-  prebuilt binaries carry a SLSA build-provenance attestation (GitHub artifact attestation); for the four v0.3.3
-  binaries the attestation was checked with `gh attestation verify --repo` (all passed; signer
-  `release.yml@refs/tags/v0.3.3`, digest of commit 98557d30). `SHA256SUMS` itself is
+- **The release workflow** (`release.yml`) has run successfully on GitHub for every release from v0.3.0 to v0.3.4. The four
+  prebuilt binaries of each release carry a SLSA build-provenance attestation (GitHub artifact attestation). The
+  attestation was last checked by hand with `gh attestation verify --repo` for the four v0.3.3 binaries (all passed;
+  signer `release.yml@refs/tags/v0.3.3`, digest of commit 98557d30); later releases have not been checked that way
+  by the maintainers, so run the check yourself. `SHA256SUMS` itself is
   not signed or attested, so check what you download yourself with the `sha256sum` and `gh attestation verify`
   steps in the README. That the Windows binary comes out byte-identical on different machines is **not** verified:
   the toolchain and build paths differ, and a reviewer measured different hashes. `verify --git-repo` through the CLI
   has no test of its own. The check added in 0.3.3 (the tag must equal the package version and its commit must be on
-  `main`) passed once, on the real v0.3.3 tag. Its failing case (a tag that should be refused) has not been exercised
+  `main`) passed on the real v0.3.3 and v0.3.4 tags. Its failing case (a tag that should be refused) has not been exercised
   on a real tag, because the repository's tag protection rules do not allow a test tag to be deleted again.
 - **Tests that need the Rust binary** skip with an explicit reason when it is not built; a green run without it says
   nothing about Python/Rust agreement.
@@ -215,10 +216,12 @@ covered). The verifier still reads a file that lacks only its final newline as t
   and the archives themselves are not reproducible byte for byte (the sdist carries build-time timestamps).
 - A `Guard` that is stopped or exits while a guarded call is still running does not write a heartbeat for that call: the
   call's record, if it is written, is not counted by any heartbeat.
-- **`OK` does not mean the file's bytes are what the recorder wrote.** A ledger line can carry a key twice
-  (`"decision":"deny","decision":"allow"`): both verifiers read the later one (the spec says so), so such a file verifies
-  as `OK` although it contains the earlier value as well. Rejecting duplicate keys would change the format; that
-  decision is left to the maintainer. The hash and signature cover the value that is read, not the raw bytes.
+- **`OK` does not mean the file's bytes are what the recorder wrote.** The hash and signature cover the value that is
+  read, not the raw bytes, so key order, whitespace, string escapes (`é` for `é`), CRLF line ends and blank lines
+  can differ from what the recorder wrote and the file still verifies as `OK`. **Handled (0.3.5):** a key that appears
+  twice in one object (`"decision":"deny","decision":"allow"`) is now `TAMPERED_LEDGER` in both verifiers (spec
+  section 2, conformance vector 37, `tests/test_duplicate_keys.py`, `tests/test_reader_agreement.py`); before 0.3.5
+  both read the later value and answered `OK`.
 - **`RemoteLedger` does not check who it is talking to.** Anything that answers on the recorder's loopback port with
   `{"ok":true,...}` is taken as the recorder, and it receives the token, which is sent in clear text over the
   loopback interface. The threat model is a trusted local machine; another local account that can bind the port
