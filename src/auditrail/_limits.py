@@ -3,7 +3,7 @@
 The bold lead sentence of every limit in SECURITY.md ("What it does NOT do" and "Where the tests do not
 reach"), and the SHA-256 of the SECURITY.md text (line endings normalised to LF) they were taken from."""
 
-SOURCE_SHA256 = 'd55912c47cb550acfa97b747e84082f8f6e600062696711a470d865ea15a23a8'
+SOURCE_SHA256 = 'ae37812dab3ef05a2d3ab3e7ce6961bfb4a30031b1fef26707a381c27218d1e9'
 
 ITEMS = (
     ('About the evidence', 'It cannot prove a tool call was recorded if the tool was never wrapped.'),

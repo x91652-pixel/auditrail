@@ -77,9 +77,10 @@ Stated so that "has a test" is not read as "is verified everywhere":
   timestamping witness is implemented (RFC 3161 is on the roadmap). Only file and git witnesses exist and are tested.
 - **The release workflow** (`release.yml`) has run successfully on GitHub for every release from v0.3.0 to v0.3.4. The four
   prebuilt binaries of each release carry a SLSA build-provenance attestation (GitHub artifact attestation). The
-  attestation was last checked by hand with `gh attestation verify --repo` for the four v0.3.3 binaries (all passed;
-  signer `release.yml@refs/tags/v0.3.3`, digest of commit 98557d30); later releases have not been checked that way
-  by the maintainers, so run the check yourself. `SHA256SUMS` itself is
+  attestation was last checked by hand with `gh attestation verify --repo` for the four v0.3.4 binaries (all passed;
+  signer `release.yml@refs/tags/v0.3.4`, digest of commit c307ba70; `sha256sum -c SHA256SUMS` also passed for all
+  four). A release after the last one named here has not been checked that way yet, so run the check yourself.
+  `SHA256SUMS` itself is
   not signed or attested, so check what you download yourself with the `sha256sum` and `gh attestation verify`
   steps in the README. That the Windows binary comes out byte-identical on different machines is **not** verified:
   the toolchain and build paths differ, and a reviewer measured different hashes. `verify --git-repo` through the CLI
