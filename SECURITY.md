@@ -140,6 +140,7 @@ before. **Four are behavior changes that apply by default** (labels that contrad
 | Writing anchors (`anchor_ledger`, so `auditrail anchor` and the recorder's timer and `stop()`) | One writer at a time per anchors file (a `<anchors file>.lock` file next to it; the lock is held while the sink publishes). Before, two writers at the same moment could both append and break the anchor chain, after which anchoring was refused. The recorder no longer treats every failed anchor as an empty ledger: a refusal, an unreachable witness (`SinkUnreachable`) or a disk error is counted (`anchor_errors`, `last_anchor_error`) and printed as `[RECORDER][WARN] anchoring failed: ...` on standard error; only a ledger with no records yet is silent. Nothing in the verifier looks for a missing anchor, so a run of failed anchors is visible only through this warning and counter. | None needed; the `.lock` file can be ignored or deleted when no anchoring is running. |
 | `RecorderService.stop()` (and so `auditrail recorder` on shutdown) | Waits for requests still being written, up to `inflight_timeout_s` (default 5 seconds), before the final heartbeat, so that heartbeat counts them. Before, such a request was written but never counted. Shutdown can now take up to that long when a write is stuck. | Call `stop(inflight_timeout_s=0)` for the old behavior. |
 | `auditrail recorder --policy FILE` with a policy that cannot be loaded (invalid, missing, unreadable, or refused by the alias limit) | One line `[RECORDER][ERROR] policy FILE: ...` on standard error and **exit code 2**; the recorder does not start and nothing is written (the policy is read before the ledger is opened). Before, it ended with a Python traceback. | Fix the file; `auditrail lint FILE` reports the same problem. |
+| A key that appears twice in one JSON object of a ledger, anchors or witness line (0.3.5, both verifiers) | The file is `TAMPERED_LEDGER` (`TAMPERED_ANCHOR` for an anchors or witness line), with `bad_seq` at that record. Before 0.3.5 both verifiers read the later value and answered `OK`. Keys are compared after escapes are decoded, so `"a"` and `"\u0061"` are the same key. | None: there is no switch that accepts duplicate keys. The recorder and `Ledger` never write them, so their ledgers are unaffected. A verifier older than 0.3.5 still answers `OK` for such a file, so check with 0.3.5 or later. |
 
 Not changed: an empty category list is still not a declaration in strict mode, and without strict mode a tool with no
 category still runs (with a warning when it is wrapped).
@@ -222,7 +223,12 @@ covered). The verifier still reads a file that lacks only its final newline as t
   can differ from what the recorder wrote and the file still verifies as `OK`. **Handled (0.3.5):** a key that appears
   twice in one object (`"decision":"deny","decision":"allow"`) is now `TAMPERED_LEDGER` in both verifiers (spec
   section 2, conformance vector 37, `tests/test_duplicate_keys.py`, `tests/test_reader_agreement.py`); before 0.3.5
-  both read the later value and answered `OK`.
+  both read the later value and answered `OK`. `verify`, `report`, `reconcile` and `Ledger.verify()` use these strict
+  rules. Two library read paths still use plain `json.loads` and take the later value without an error: iterating a
+  `Ledger` directly (`for rec in ledger`, `ledger.py` `_iter_raw`), and the witness lookup `FileSink.fetch_contains`
+  (`anchor.py`; `GitSink.fetch_contains` reads the same way). The lookup only answers whether an anchor hash is
+  present; `verify --witness-file` reads the witness file strictly and rejects such a line. Take the verdict from
+  `verify`, not from iterating the ledger.
 - **`RemoteLedger` does not check who it is talking to.** Anything that answers on the recorder's loopback port with
   `{"ok":true,...}` is taken as the recorder, and it receives the token, which is sent in clear text over the
   loopback interface. The threat model is a trusted local machine; another local account that can bind the port
