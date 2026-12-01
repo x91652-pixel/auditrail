@@ -2,7 +2,8 @@
 
 Each case edits the bytes of a known-good signed ledger and states the exact status BOTH
 verifiers must return. Where the edit would not change a hashed field (whitespace inside a
-signature, a duplicate key repeating the same value) the check is that neither verifier is fooled.
+signature) the check is that neither verifier is fooled. A duplicate key is rejected outright, even
+when the parsed record would be unchanged (spec section 2).
 The Rust half is skipped if the binary is not built.
 """
 import json
@@ -115,6 +116,18 @@ def test_crlf_line_endings_and_blank_lines_are_tolerated_identically(base, tmp_p
     check(base, tmp_path, "blank_lines", padded, "OK", witness=True)
 
 
+def test_reordered_keys_and_json_whitespace_still_verify_identically(base, tmp_path):
+    # SECURITY.md: OK covers the parsed value, not the raw bytes. Same records, keys reversed, spaces around the commas.
+    # (Not around the colons: the v0.1 test looks for the literal `"format":`, so `"format" :` reads as LEGACY_FORMAT.)
+    out = []
+    for line in raw(base).decode("utf-8").split("\n"):
+        if line.strip():
+            rec = json.loads(line)
+            line = json.dumps(dict(reversed(list(rec.items()))), ensure_ascii=False, separators=(" , ", ":"))
+        out.append(line)
+    check(base, tmp_path, "reordered", "\n".join(out).encode("utf-8"), "OK", witness=True)
+
+
 def test_unicode_whitespace_is_not_blank_and_not_a_separator(base, tmp_path):
     # U+2028 / U+0085 / form feed: Python's str.strip()/splitlines() would treat these as whitespace or newlines
     for name, ch in (("ls", " "), ("nel", "\u0085"), ("ff", "\x0c"), ("fs", "\x1c")):
@@ -143,6 +156,15 @@ def test_a_utf8_bom_is_rejected(base, tmp_path):
 def test_numbers_outside_plain_i64_are_rejected(base, tmp_path, literal):
     data = raw(base).replace(b'"duration_us":null', b'"duration_us":' + literal.encode(), 1)
     check(base, tmp_path, "num", data, "TAMPERED_LEDGER")
+
+
+@pytest.mark.parametrize("old,new", [
+    (b'"agent_id":"ag"', b'"agent_id":"xx","agent_id":"ag"'),          # earlier duplicate, later key is the real one
+    (b'"agent_id":"ag"', b'"agent_id":"ag","agent_id":"ag"'),          # same value twice
+    (b'"agent_id":"ag"', b'"agent_id":"ag","\\u0061gent_id":"ag"'),    # same key after escape decoding
+])
+def test_a_duplicate_key_is_rejected_even_when_the_parsed_record_is_unchanged(base, tmp_path, old, new):
+    check(base, tmp_path, "dup", raw(base).replace(old, new, 1), "TAMPERED_LEDGER")
 
 
 def test_the_largest_and_smallest_i64_are_accepted_as_numbers(base, tmp_path):
@@ -187,11 +209,11 @@ def test_nesting_deeper_than_64_is_rejected_at_64_it_is_accepted(base, tmp_path)
         assert py["bad_seq"] == 1 and "acceptable JSON object" in py["detail"], py
 
 
-def test_duplicate_keys_resolve_to_the_last_value_in_both(base, tmp_path):
+def test_a_duplicate_key_appended_at_the_end_is_rejected_whatever_its_value(base, tmp_path):
     lines = raw(base).split(b"\n")
-    same = lines[1][:-1] + b',"tool":"a"}'  # repeats the same value: content unchanged, so still OK
-    check(base, tmp_path, "dup_same", b"\n".join([lines[0], same] + lines[2:]), "OK", witness=True)
-    other = lines[1][:-1] + b',"tool":"zzz"}'  # last value wins: this is an edit
+    same = lines[1][:-1] + b',"tool":"a"}'  # repeats the same value: parsed content unchanged, still rejected
+    check(base, tmp_path, "dup_same", b"\n".join([lines[0], same] + lines[2:]), "TAMPERED_LEDGER", witness=True)
+    other = lines[1][:-1] + b',"tool":"zzz"}'
     check(base, tmp_path, "dup_other", b"\n".join([lines[0], other] + lines[2:]), "TAMPERED_LEDGER")
 
 
