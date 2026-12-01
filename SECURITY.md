@@ -217,7 +217,7 @@ covered). The verifier still reads a file that lacks only its final newline as t
 - A `Guard` that is stopped or exits while a guarded call is still running does not write a heartbeat for that call: the
   call's record, if it is written, is not counted by any heartbeat.
 - **`OK` does not mean the file's bytes are what the recorder wrote.** The hash and signature cover the value that is
-  read, not the raw bytes, so key order, whitespace, string escapes (`é` for `é`), CRLF line ends and blank lines
+  read, not the raw bytes, so key order, spaces between members, string escapes (`\u00e9` for `é`), CRLF line ends and blank lines
   can differ from what the recorder wrote and the file still verifies as `OK`. **Handled (0.3.5):** a key that appears
   twice in one object (`"decision":"deny","decision":"allow"`) is now `TAMPERED_LEDGER` in both verifiers (spec
   section 2, conformance vector 37, `tests/test_duplicate_keys.py`, `tests/test_reader_agreement.py`); before 0.3.5

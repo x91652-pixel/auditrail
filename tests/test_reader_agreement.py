@@ -116,6 +116,18 @@ def test_crlf_line_endings_and_blank_lines_are_tolerated_identically(base, tmp_p
     check(base, tmp_path, "blank_lines", padded, "OK", witness=True)
 
 
+def test_reordered_keys_and_json_whitespace_still_verify_identically(base, tmp_path):
+    # SECURITY.md: OK covers the parsed value, not the raw bytes. Same records, keys reversed, spaces around the commas.
+    # (Not around the colons: the v0.1 test looks for the literal `"format":`, so `"format" :` reads as LEGACY_FORMAT.)
+    out = []
+    for line in raw(base).decode("utf-8").split("\n"):
+        if line.strip():
+            rec = json.loads(line)
+            line = json.dumps(dict(reversed(list(rec.items()))), ensure_ascii=False, separators=(" , ", ":"))
+        out.append(line)
+    check(base, tmp_path, "reordered", "\n".join(out).encode("utf-8"), "OK", witness=True)
+
+
 def test_unicode_whitespace_is_not_blank_and_not_a_separator(base, tmp_path):
     # U+2028 / U+0085 / form feed: Python's str.strip()/splitlines() would treat these as whitespace or newlines
     for name, ch in (("ls", " "), ("nel", "\u0085"), ("ff", "\x0c"), ("fs", "\x1c")):
