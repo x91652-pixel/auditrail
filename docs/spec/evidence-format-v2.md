@@ -48,8 +48,9 @@ one accepts, so reading is specified exactly. A verifier MUST:
 - split lines on `\n` only, ignore one trailing `\r` per line, and skip a line made only
   of spaces, tabs and `\r`. Any other character (U+2028, U+0085, form feed, ...) is
   content, not a line break or blank;
-- parse each remaining line as one JSON object (RFC 8259), a later duplicate key
-  replacing an earlier one, and reject: `NaN`/`Infinity`, any number with a fraction or
+- parse each remaining line as one JSON object (RFC 8259) and reject: a duplicate key in
+  any object (keys compared after escape decoding, code point by code point, with no
+  normalisation), `NaN`/`Infinity`, any number with a fraction or
   exponent, `-0`, any integer outside -2^63..2^63-1, a lone surrogate (in a string or a
   key), a byte-order mark, and nesting deeper than 64 levels (the record object is level 1; every value inside an object or an array, a scalar included, is one level deeper than the container that holds it, for example an integer inside 62 arrays nested in one member of the record is at level 64 and is accepted, inside 63 it is at level 65 and refused; both reference implementations behave so).
   A rejected line is `TAMPERED_LEDGER` with `bad_seq` = the number of records read before it;
@@ -334,7 +335,9 @@ calls, a nonsense timestamp, a malformed `policy_hash`, a float, a non-UTF-8 fil
 cover the algorithm identifier and format version: a record or anchor whose `sig_alg` differs from the trusted key's,
 an unsupported algorithm, an upper-case or newline-terminated `sig_alg`, an explicit `ed25519`, `format` 3, and anchors
 of `anchor_version` 3. Cases 25-36 pin the order in which findings are reported when an edit is combined with a
-`sig_alg` or `format` 3, with keys, anchors or a witness copy in different combinations (the ordering rule is stated earlier in this document). `vectors/generate.py`
+`sig_alg` or `format` 3, with keys, anchors or a witness copy in different combinations (the ordering rule is stated earlier in this document). Case 37 is
+a signed record whose line also carries an earlier duplicate key: the parsed record, hash and signature are unchanged,
+and the line is still rejected. `vectors/generate.py`
 regenerates them byte-for-byte.
 
 Vectors prove the common cases. For the rest, the reference implementations are also

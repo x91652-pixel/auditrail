@@ -373,6 +373,17 @@ def main() -> None:
     d = tail_case("36-tail-edit-last-record-sig-alg-keys-and-witness", from_edit_on=False)
     write_expected(d, {"status": "BAD_SIGNATURE", "bad_seq": 8}, {"require_signatures": True, "witness": "witness.jsonl"})
 
+    # 37. a signed record whose line also carries an earlier duplicate key. A reader where the later key wins
+    # sees the signed value ("allow"); grep or a first-key-wins parser sees "deny". Same parsed record, same
+    # hash, same signature, but not the bytes the recorder wrote, so the line is rejected.
+    d = OUT / "37-duplicate-key-in-signed-record"
+    build(d, signer, Clock())
+    text = (d / "ledger.jsonl").read_text(encoding="utf-8").split("\n")
+    assert text[2].count('"decision":"allow"') == 1
+    text[2] = text[2].replace('"decision":"allow"', '"decision":"deny","decision":"allow"')
+    put(d / "ledger.jsonl", "\n".join(text))
+    write_expected(d, {"status": "TAMPERED_LEDGER", "bad_seq": 2}, {"require_signatures": True})
+
     for lock in OUT.rglob("*.lock"):
         lock.unlink()
     print(f"wrote {sum(1 for p in OUT.iterdir() if p.is_dir())} cases to {OUT}")

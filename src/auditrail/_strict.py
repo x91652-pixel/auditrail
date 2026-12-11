@@ -8,7 +8,7 @@ tests/test_fuzz.py compares the two on mutated and garbage input.
   * Files are UTF-8. Anything else is rejected.
   * Lines are separated by "\\n" only. A trailing "\\r" is ignored. A line holding only
     spaces, tabs and "\\r" is blank and skipped.
-  * Each non-blank line is one JSON object. No NaN/Infinity, no floats, no "-0", no integer
+  * Each non-blank line is one JSON object. No duplicate key in any object, no NaN/Infinity, no floats, no "-0", no integer
     outside the signed 64-bit range, no lone surrogate in any string or key, nesting depth <= 64.
   * Timestamps are YYYY-MM-DDTHH:MM:SSZ with real calendar values, years 1970-9999.
   * Hex fields are lowercase ASCII hex of the exact length.
@@ -52,10 +52,20 @@ def _walk(value: Any, depth: int = 1) -> None:
             _walk(v, depth + 1)
 
 
+def _no_duplicate_keys(pairs: list) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate key in evidence record: {k!r}")
+        out[k] = v
+    return out
+
+
 def parse_object(text: str) -> dict:
     """Parse one JSON object under the strict rules. Raises ValueError for anything else."""
     try:
-        value = json.loads(text, parse_int=_parse_int, parse_float=_reject_number, parse_constant=_reject_number)
+        value = json.loads(text, parse_int=_parse_int, parse_float=_reject_number, parse_constant=_reject_number,
+                           object_pairs_hook=_no_duplicate_keys)
         if not isinstance(value, dict):
             raise ValueError("line is not a JSON object")
         _walk(value)
